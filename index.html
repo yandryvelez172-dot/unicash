@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>UniCash — Control de Gastos Universitarios</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 500: '#10b981', 600: '#059669' }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js & jsPDF -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors">
+
+  <!-- Toast de notificaciones -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white bg-slate-800 border border-slate-700"></div>
+
+  <!-- Aviso si faltan credenciales -->
+  <div id="configWarning" class="hidden max-w-xl mx-auto mt-10 p-6 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-200">
+    <h2 class="text-lg font-bold mb-2">Falta conectar tu proyecto de Firebase</h2>
+    <p class="text-sm leading-relaxed">
+      Abre <code class="bg-black/30 px-1.5 py-0.5 rounded">index.html</code>, busca <code class="bg-black/30 px-1.5 py-0.5 rounded">firebaseConfig</code> y pega las credenciales de tu proyecto de Firebase para activar el inicio de sesión con Google y la base de datos.
+    </p>
+  </div>
+
+  <!-- PANTALLA DE LOGIN -->
+  <main id="loginView" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 shadow-xl text-center">
+      <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center text-2xl font-black">
+        $
+      </div>
+      <h1 class="text-2xl font-bold tracking-tight">UniCash</h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-2 mb-8">
+        Administra tus gastos diarios de la universidad, detecta gastos hormiga y guarda tu historial en tu propia cuenta en la nube.
+      </p>
+
+      <button id="btnGoogleLogin" class="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-semibold hover:opacity-90 transition cursor-pointer">
+        <svg class="w-5 h-5" viewBox="0 0 24 24">
+          <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/>
+          <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/>
+          <path fill="#FBBC05" d="M5.3 14.8c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3L1.6 7.4C.6 9.3 0 11.4 0 12.5s.6 3.2 1.6 5.1l3.7-2.8z"/>
+          <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5L1.6 17.2C3.5 21 7.4 24 12 24z"/>
+        </svg>
+        Continuar con Google
+      </button>
+
+      <p class="text-xs text-slate-400 mt-6">
+        Tus movimientos son privados y solo tú puedes verlos.
+      </p>
+    </div>
+  </main>
+
+  <!-- APP PRINCIPAL -->
+  <div id="appView" class="hidden max-w-6xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Navbar -->
+    <header class="flex flex-wrap items-center justify-between gap-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center font-black text-lg">$</div>
+        <div>
+          <h1 class="font-bold text-lg leading-tight">UniCash</h1>
+          <span class="inline-flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Sincronizado en la nube
+          </span>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <input id="monthPicker" type="month" class="px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500" />
+        <button id="btnTheme" title="Cambiar tema" class="px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+          ☀️ / 🌙
+        </button>
+        <div class="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-800">
+          <img id="userAvatar" class="w-8 h-8 rounded-full border border-slate-300 dark:border-slate-700" alt="Perfil" />
+          <span id="userName" class="text-sm font-medium hidden sm:inline max-w-[140px] truncate"></span>
+          <button id="btnLogout" class="text-xs px-3 py-1.5 rounded-lg bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 font-semibold transition">
+            Salir
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Resumen KPIs -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">Presupuesto Mes</span>
+          <button id="btnEditBudget" class="text-xs text-emerald-500 hover:underline font-semibold">Editar</button>
+        </div>
+        <p id="kpiBudget" class="text-2xl font-bold mt-2">$0.00</p>
+        <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full mt-3 overflow-hidden">
+          <div id="budgetBar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <p id="budgetPct" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">0% utilizado</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <span class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">Gastado este mes</span>
+        <p id="kpiExpenses" class="text-2xl font-bold text-rose-500 mt-2">$0.00</p>
+        <p id="kpiExpenseCount" class="text-xs text-slate-500 dark:text-slate-400 mt-2">0 gastos registrados</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <span class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">Ingresos Extra</span>
+        <p id="kpiIncome" class="text-2xl font-bold text-emerald-500 mt-2">$0.00</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Freelance, becas, ventas</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <span class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">Disponible Real</span>
+        <p id="kpiBalance" class="text-2xl font-bold mt-2">$0.00</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Presupuesto + Ingresos − Gastos</p>
+      </div>
+    </section>
+
+    <!-- Formulario + Gráfico y Radar Hormiga -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Nuevo movimiento -->
+      <div class="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+        <h2 class="font-bold text-base mb-4">Registrar movimiento</h2>
+        <form id="txForm" class="space-y-3.5">
+          <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+            <button type="button" data-type="expense" class="type-btn py-2 text-sm font-semibold rounded-lg bg-rose-500 text-white transition">Gasto</button>
+            <button type="button" data-type="income" class="type-btn py-2 text-sm font-semibold rounded-lg text-slate-500 dark:text-slate-400 transition">Ingreso</button>
+          </div>
+          <input type="hidden" id="txType" value="expense" />
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Monto (USD)</label>
+              <input id="txAmount" type="number" step="0.01" min="0.01" required placeholder="3.50"
+                class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Fecha</label>
+              <input id="txDate" type="date" required
+                class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Categoría</label>
+            <select id="txCategory" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="Comida">Comida / Snacks</option>
+              <option value="Transporte">Transporte / Metro / Bus</option>
+              <option value="Universidad">Universidad / Copias / Materiales</option>
+              <option value="Salidas">Salidas / Ocio</option>
+              <option value="Ropa">Ropa / Accesorios</option>
+              <option value="Suscripciones">Suscripciones / Juegos</option>
+              <option value="Otros">Otros</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Descripción</label>
+            <input id="txDesc" type="text" maxlength="80" required placeholder="Ej. Almuerzo campus, recarga metro..."
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <button type="submit" id="btnSubmitTx" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition">
+            Guardar movimiento
+          </button>
+        </form>
+      </div>
+
+      <!-- Gráfico + Radar Hormiga -->
+      <div class="lg:col-span-7 flex flex-col gap-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex-1">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-bold text-base">Distribución de gastos</h2>
+            <span id="chartMonthLabel" class="text-xs text-slate-500 dark:text-slate-400"></span>
+          </div>
+          <div class="h-56 flex items-center justify-center relative">
+            <canvas id="expenseChart"></canvas>
+            <p id="emptyChartMsg" class="hidden text-sm text-slate-400 absolute">Sin gastos registrados en este mes.</p>
+          </div>
+        </div>
+
+        <div class="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex items-center justify-between gap-4">
+          <div>
+            <p class="text-xs uppercase tracking-wider font-bold text-amber-600 dark:text-amber-400">Radar de Gastos Hormiga (≤ $6.00)</p>
+            <p id="antText" class="text-sm text-slate-700 dark:text-slate-300 mt-1">Sin gastos hormiga este mes.</p>
+          </div>
+          <span id="antTotal" class="text-xl font-black text-amber-600 dark:text-amber-400 shrink-0">$0.00</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Historial y Exportación -->
+    <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 class="font-bold text-base">Historial del mes</h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="searchInput" type="text" placeholder="Buscar..." class="px-3 py-1.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none" />
+          <select id="filterCategory" class="px-3 py-1.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+            <option value="ALL">Todas las categorías</option>
+            <option value="Comida">Comida</option>
+            <option value="Transporte">Transporte</option>
+            <option value="Universidad">Universidad</option>
+            <option value="Salidas">Salidas</option>
+            <option value="Ropa">Ropa</option>
+            <option value="Suscripciones">Suscripciones</option>
+            <option value="Ingresos">Ingresos</option>
+            <option value="Otros">Otros</option>
+          </select>
+          <button id="btnExportCsv" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition">CSV</button>
+          <button id="btnExportPdf" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-500 transition">Exportar PDF</button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="text-xs uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+            <tr>
+              <th class="py-3 pr-3">Fecha</th>
+              <th class="py-3 px-3">Descripción</th>
+              <th class="py-3 px-3">Categoría</th>
+              <th class="py-3 px-3 text-right">Monto</th>
+              <th class="py-3 pl-3 text-right">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="txTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal Editar Presupuesto -->
+  <div id="budgetModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-sm shadow-xl">
+      <h3 class="font-bold text-lg mb-2">Presupuesto mensual (USD)</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Define tu límite mensual para ver alertas de consumo.</p>
+      <input id="budgetInput" type="number" step="1" min="1" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none mb-4" />
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelBudget" class="px-4 py-2 text-sm rounded-xl bg-slate-200 dark:bg-slate-800">Cancelar</button>
+        <button id="btnSaveBudget" class="px-4 py-2 text-sm rounded-xl bg-emerald-600 text-white font-semibold">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lógica Firebase + App -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, addDoc, deleteDoc, onSnapshot, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    // =========================================================================
+    // PEGA AQUÍ LA CONFIGURACIÓN DE TU PROYECTO FIREBASE (Paso 2)
+    // =========================================================================
+const firebaseConfig = {
+    apiKey: "AIzaSyA8hGTMCtROhhdZKUtvqxe6hFmzbqk8Q_4",
+    authDomain: "unicash-app-50a99.firebaseapp.com",
+    projectId: "unicash-app-50a99",
+    storageBucket: "unicash-app-50a99.firebasestorage.app",
+    messagingSenderId: "380017350192",
+    appId: "1:380017350192:web:53cbe9037411f88ef07ff5",
+    measurementId: "G-28TN625XFJ"
+  };
+    // =========================================================================
+
+    const $ = (id) => document.getElementById(id);
+    const fmt = (n) => "$" + Number(n || 0).toFixed(2);
+    const escapeHtml = (s) => String(s).replace(/[&<>"']/g, m => ({ "&":"&","<":"<",">":">",'"':""","'":"'" }[m]));
+
+    function showToast(msg, isError = false) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white ${isError ? "bg-rose-600" : "bg-emerald-600"}`;
+      t.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => t.classList.add("hidden"), 3200);
+    }
+
+    // Verificar si ya pegaron las credenciales
+    if (firebaseConfig.apiKey === "TU_API_KEY") {
+      $("configWarning").classList.remove("hidden");
+      throw new Error("Falta configurar firebaseConfig");
+    }
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+
+    let currentUser = null;
+    let allTransactions = [];
+    let monthlyBudget = 250;
+    let chartInstance = null;
+    let unsubTx = null;
+    let unsubProfile = null;
+
+    // Fecha por defecto
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, "0");
+    const dd = String(today.getDate()).padStart(2, "0");
+    $("monthPicker").value = `${yyyy}-${mm}`;
+    $("txDate").value = `${yyyy}-${mm}-${dd}`;
+
+    // Login / Logout
+    $("btnGoogleLogin").addEventListener("click", async () => {
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        if (err.code === "auth/unauthorized-domain") {
+          showToast("Autoriza este dominio en Firebase > Authentication > Settings.", true);
+        } else {
+          showToast("No se pudo iniciar sesión: " + err.message, true);
+        }
+      }
+    });
+
+    $("btnLogout").addEventListener("click", () => signOut(auth));
+
+    // Cambio de tipo Gasto / Ingreso
+    document.querySelectorAll(".type-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const type = btn.dataset.type;
+        $("txType").value = type;
+        document.querySelectorAll(".type-btn").forEach(b => {
+          b.className = "type-btn py-2 text-sm font-semibold rounded-lg text-slate-500 dark:text-slate-400 transition";
+        });
+        btn.className = `type-btn py-2 text-sm font-semibold rounded-lg text-white transition ${type === "expense" ? "bg-rose-500" : "bg-emerald-500"}`;
+
+        const catSelect = $("txCategory");
+        if (type === "income") {
+          catSelect.innerHTML = `<option value="Ingresos">Ingresos / Freelance / Beca</option><option value="Otros">Otros ingresos</option>`;
+        } else {
+          catSelect.innerHTML = `
+            <option value="Comida">Comida / Snacks</option>
+            <option value="Transporte">Transporte / Metro / Bus</option>
+            <option value="Universidad">Universidad / Copias / Materiales</option>
+            <option value="Salidas">Salidas / Ocio</option>
+            <option value="Ropa">Ropa / Accesorios</option>
+            <option value="Suscripciones">Suscripciones / Juegos</option>
+            <option value="Otros">Otros</option>`;
+        }
+      });
+    });
+
+    // Tema claro/oscuro sincronizado
+    $("btnTheme").addEventListener("click", async () => {
+      const isDark = document.documentElement.classList.toggle("dark");
+      if (currentUser) {
+        await setDoc(doc(db, "users", currentUser.uid), { theme: isDark ? "dark" : "light" }, { merge: true });
+      }
+      render();
+    });
+
+    // Modal presupuesto
+    $("btnEditBudget").addEventListener("click", () => {
+      $("budgetInput").value = monthlyBudget;
+      $("budgetModal").classList.remove("hidden");
+    });
+    $("btnCancelBudget").addEventListener("click", () => $("budgetModal").classList.add("hidden"));
+    $("btnSaveBudget").addEventListener("click", async () => {
+      const val = parseFloat($("budgetInput").value);
+      if (!val || val <= 0) return showToast("Ingresa un monto válido.", true);
+      await setDoc(doc(db, "users", currentUser.uid), { budget: val }, { merge: true });
+      $("budgetModal").classList.add("hidden");
+      showToast("Presupuesto actualizado.");
+    });
+
+    // Guardar movimiento en Firestore
+    $("txForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const amount = parseFloat($("txAmount").value);
+      const description = $("txDesc").value.trim();
+      const category = $("txCategory").value;
+      const date = $("txDate").value;
+      const type = $("txType").value;
+
+      if (!amount || amount <= 0 || !description) return;
+      $("btnSubmitTx").disabled = true;
+
+      try {
+        await addDoc(collection(db, "users", currentUser.uid, "transactions"), {
+          type, amount, description, category, date, createdAt: serverTimestamp()
+        });
+        $("txAmount").value = "";
+        $("txDesc").value = "";
+        showToast("Movimiento guardado en la nube.");
+      } catch (err) {
+        showToast("Error al guardar: " + err.message, true);
+      } finally {
+        $("btnSubmitTx").disabled = false;
+      }
+    });
+
+    // Eliminar movimiento (delegación de eventos)
+    $("txTableBody").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-delete-id]");
+      if (!btn) return;
+      const id = btn.dataset.deleteId;
+      try {
+        await deleteDoc(doc(db, "users", currentUser.uid, "transactions", id));
+        showToast("Movimiento eliminado.");
+      } catch (err) {
+        showToast("Error al eliminar: " + err.message, true);
+      }
+    });
+
+    // Filtros reactivos
+    ["monthPicker", "searchInput", "filterCategory"].forEach(id => {
+      $(id).addEventListener("input", render);
+    });
+
+    function getMonthTransactions() {
+      const selectedMonth = $("monthPicker").value;
+      return allTransactions.filter(tx => (tx.date || "").startsWith(selectedMonth));
+    }
+
+    function render() {
+      const monthTx = getMonthTransactions();
+      const expenses = monthTx.filter(t => t.type === "expense");
+      const incomes = monthTx.filter(t => t.type === "income");
+
+      const totalExpenses = expenses.reduce((acc, t) => acc + Number(t.amount), 0);
+      const totalIncome = incomes.reduce((acc, t) => acc + Number(t.amount), 0);
+      const balance = monthlyBudget + totalIncome - totalExpenses;
+      const pct = monthlyBudget > 0 ? Math.min((totalExpenses / monthlyBudget) * 100, 100) : 0;
+
+      // KPIs
+      $("kpiBudget").textContent = fmt(monthlyBudget);
+      $("kpiExpenses").textContent = fmt(totalExpenses);
+      $("kpiExpenseCount").textContent = `${expenses.length} gasto(s) registrados`;
+      $("kpiIncome").textContent = fmt(totalIncome);
+      $("kpiBalance").textContent = fmt(balance);
+      $("kpiBalance").className = `text-2xl font-bold mt-2 ${balance < 0 ? "text-rose-500" : "text-emerald-500"}`;
+
+      const bar = $("budgetBar");
+      bar.style.width = `${pct}%`;
+      bar.className = `h-full transition-all duration-300 ${pct >= 90 ? "bg-rose-500" : pct >= 70 ? "bg-amber-500" : "bg-emerald-500"}`;
+      $("budgetPct").textContent = `${Math.round((totalExpenses / (monthlyBudget || 1)) * 100)}% del presupuesto usado`;
+      $("chartMonthLabel").textContent = $("monthPicker").value;
+
+      // Radar de gastos hormiga (<= $6)
+      const antList = expenses.filter(t => Number(t.amount) <= 6);
+      const antSum = antList.reduce((acc, t) => acc + Number(t.amount), 0);
+      $("antTotal").textContent = fmt(antSum);
+      $("antText").textContent = antList.length
+        ? `Llevas ${antList.length} compra(s) pequeñas que suman ${fmt(antSum)} este mes.`
+        : "Sin gastos hormiga registrados este mes.";
+
+      // Gráfico de dona
+      const byCat = {};
+      expenses.forEach(t => { byCat[t.category] = (byCat[t.category] || 0) + Number(t.amount); });
+      const labels = Object.keys(byCat);
+      const values = Object.values(byCat);
+
+      if (chartInstance) chartInstance.destroy();
+      if (labels.length === 0) {
+        $("emptyChartMsg").classList.remove("hidden");
+      } else {
+        $("emptyChartMsg").classList.add("hidden");
+        const isDark = document.documentElement.classList.contains("dark");
+        chartInstance = new Chart($("expenseChart"), {
+          type: "doughnut",
+          data: {
+            labels,
+            datasets: [{
+              data: values,
+              backgroundColor: ["#10b981","#3b82f6","#f59e0b","#ec4899","#8b5cf6","#06b6d4","#64748b"],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: "65%",
+            plugins: {
+              legend: { position: "right", labels: { color: isDark ? "#cbd5e1" : "#334155", boxWidth: 12 } }
+            }
+          }
+        });
+      }
+
+      // Tabla filtrada
+      const q = $("searchInput").value.trim().toLowerCase();
+      const catFilter = $("filterCategory").value;
+      const filtered = monthTx.filter(t => {
+        const matchQ = !q || t.description.toLowerCase().includes(q) || t.category.toLowerCase().includes(q);
+        const matchCat = catFilter === "ALL" || t.category === catFilter;
+        return matchQ && matchCat;
+      });
+
+      const tbody = $("txTableBody");
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">No hay movimientos para mostrar.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(t => `
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+          <td class="py-3 pr-3 whitespace-nowrap text-slate-500 dark:text-slate-400">${escapeHtml(t.date)}</td>
+          <td class="py-3 px-3 font-medium">${escapeHtml(t.description)}</td>
+          <td class="py-3 px-3">
+            <span class="px-2.5 py-1 text-xs rounded-full bg-slate-100 dark:bg-slate-800">${escapeHtml(t.category)}</span>
+          </td>
+          <td class="py-3 px-3 text-right font-bold ${t.type === "income" ? "text-emerald-500" : "text-rose-500"}">
+            ${t.type === "income" ? "+" : "-"}${fmt(t.amount)}
+          </td>
+          <td class="py-3 pl-3 text-right">
+            <button data-delete-id="${t.id}" class="text-xs text-slate-400 hover:text-rose-500 transition">Eliminar</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    // Exportar CSV
+    $("btnExportCsv").addEventListener("click", () => {
+      const list = getMonthTransactions();
+      if (!list.length) return showToast("No hay datos en este mes para exportar.", true);
+      const rows = [["Fecha", "Tipo", "Categoría", "Descripción", "Monto (USD)"]];
+      list.forEach(t => rows.push([t.date, t.type === "income" ? "Ingreso" : "Gasto", t.category, `"${t.description.replace(/"/g, '""')}"`, t.amount]));
+      const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `UniCash_${$("monthPicker").value}.csv`;
+      a.click();
+    });
+
+    // Exportar PDF
+    $("btnExportPdf").addEventListener("click", () => {
+      const list = getMonthTransactions();
+      if (!list.length) return showToast("No hay datos en este mes para exportar.", true);
+      const { jsPDF } = window.jspdf;
+      const docPdf = new jsPDF();
+      const month = $("monthPicker").value;
+
+      const expenses = list.filter(t => t.type === "expense").reduce((a, b) => a + Number(b.amount), 0);
+      const incomes = list.filter(t => t.type === "income").reduce((a, b) => a + Number(b.amount), 0);
+
+      docPdf.setFontSize(18);
+      docPdf.text(`UniCash - Reporte Mensual (${month})`, 14, 18);
+      docPdf.setFontSize(10);
+      docPdf.text(`Usuario: ${currentUser.displayName || currentUser.email}`, 14, 26);
+      docPdf.text(`Presupuesto: ${fmt(monthlyBudget)}   |   Gastado: ${fmt(expenses)}   |   Ingresos: ${fmt(incomes)}   |   Disponible: ${fmt(monthlyBudget + incomes - expenses)}`, 14, 33);
+
+      docPdf.autoTable({
+        startY: 40,
+        head: [["Fecha", "Tipo", "Categoría", "Descripción", "Monto"]],
+        body: list.map(t => [t.date, t.type === "income" ? "Ingreso" : "Gasto", t.category, t.description, `${t.type === "income" ? "+" : "-"}${fmt(t.amount)}`]),
+        theme: "striped",
+        headStyles: { fillColor: [16, 185, 129] }
+      });
+
+      docPdf.save(`UniCash_${month}.pdf`);
+    });
+
+    // Observador de sesión
+    onAuthStateChanged(auth, (user) => {
+      if (unsubTx) unsubTx();
+      if (unsubProfile) unsubProfile();
+
+      currentUser = user;
+      if (!user) {
+        $("appView").classList.add("hidden");
+        $("loginView").classList.remove("hidden");
+        return;
+      }
+
+      $("loginView").classList.add("hidden");
+      $("appView").classList.remove("hidden");
+      $("userName").textContent = user.displayName || user.email;
+      $("userAvatar").src = user.photoURL || "https://ui-avatars.com/api/?name=U&background=10b981&color=fff";
+
+      // Escuchar perfil (presupuesto y tema)
+      unsubProfile = onSnapshot(doc(db, "users", user.uid), (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          if (data.budget) monthlyBudget = Number(data.budget);
+          if (data.theme === "light") document.documentElement.classList.remove("dark");
+          if (data.theme === "dark") document.documentElement.classList.add("dark");
+        }
+        render();
+      });
+
+      // Escuchar transacciones en tiempo real
+      const q = query(collection(db, "users", user.uid, "transactions"), orderBy("date", "desc"));
+      unsubTx = onSnapshot(q, (snap) => {
+        allTransactions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        render();
+      });
+    });
+  </script>
+</body>
+</html>
