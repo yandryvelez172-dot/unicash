@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f172a" />
-  <title>UniCash — Control de Gastos Universitarios</title>
+  <title>UniCash — Control de Gastos y Billeteras</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -31,14 +31,6 @@
   <!-- Toast de notificaciones -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl shadow-lg text-sm font-medium text-white bg-slate-800 border border-slate-700"></div>
 
-  <!-- Aviso si faltan credenciales -->
-  <div id="configWarning" class="hidden max-w-xl mx-auto mt-10 p-6 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-200">
-    <h2 class="text-lg font-bold mb-2">Falta conectar tu proyecto de Firebase</h2>
-    <p class="text-sm leading-relaxed">
-      Abre <code class="bg-black/30 px-1.5 py-0.5 rounded">index.html</code>, busca <code class="bg-black/30 px-1.5 py-0.5 rounded">firebaseConfig</code> y pega las credenciales de tu proyecto de Firebase para activar el inicio de sesión con Google y la base de datos.
-    </p>
-  </div>
-
   <!-- PANTALLA DE LOGIN -->
   <main id="loginView" class="hidden min-h-screen flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 shadow-xl text-center">
@@ -47,7 +39,7 @@
       </div>
       <h1 class="text-2xl font-bold tracking-tight">UniCash</h1>
       <p class="text-sm text-slate-500 dark:text-slate-400 mt-2 mb-8">
-        Administra tus gastos diarios de la universidad, detecta gastos hormiga y guarda tu historial en tu propia cuenta en la nube.
+        Controla efectivo, bancos, retiros, ahorros y gastos diarios desde tu cuenta en la nube.
       </p>
 
       <button id="btnGoogleLogin" class="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-semibold hover:opacity-90 transition cursor-pointer">
@@ -61,7 +53,7 @@
       </button>
 
       <p class="text-xs text-slate-400 mt-6">
-        Tus movimientos son privados y solo tú puedes verlos.
+        Tus movimientos, bancos y ahorros son privados y solo tú puedes verlos.
       </p>
     </div>
   </main>
@@ -83,6 +75,9 @@
 
       <div class="flex flex-wrap items-center gap-2 sm:gap-3">
         <input id="monthPicker" type="month" class="px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500" />
+        <button id="btnAccountsModal" class="px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 hover:bg-indigo-500/25 transition">
+          Bancos / Saldos
+        </button>
         <button id="btnTheme" title="Cambiar tema" class="px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
           ☀️ / 🌙
         </button>
@@ -96,7 +91,51 @@
       </div>
     </header>
 
-    <!-- Resumen KPIs -->
+    <!-- FILA 1: SALDOS REALES ACUMULADOS (EFECTIVO, BANCOS, AHORRO) -->
+    <section class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Mis Saldos Reales (Acumulado total)</h2>
+        <span class="text-xs text-slate-400">Ajusta tu saldo inicial en "Bancos / Saldos"</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Efectivo -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+          <span class="text-xs uppercase tracking-wider text-emerald-600 dark:text-emerald-400 font-bold">Efectivo en mano</span>
+          <p id="walletCash" class="text-2xl font-black mt-2">$0.00</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Billetes y monedas</p>
+        </div>
+
+        <!-- Bancos / Transferencia -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+          <span class="text-xs uppercase tracking-wider text-sky-600 dark:text-sky-400 font-bold">En Bancos / Transf.</span>
+          <p id="walletBanksTotal" class="text-2xl font-black mt-2">$0.00</p>
+          <div id="bankPills" class="flex flex-wrap gap-1.5 mt-2"></div>
+        </div>
+
+        <!-- Ahorro -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs uppercase tracking-wider text-violet-600 dark:text-violet-400 font-bold">Ahorro</span>
+            <button id="btnEditGoal" class="text-xs text-violet-500 hover:underline font-semibold">Meta</button>
+          </div>
+          <p id="walletSavings" class="text-2xl font-black text-violet-600 dark:text-violet-400 mt-2">$0.00</p>
+          <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full mt-2.5 overflow-hidden">
+            <div id="savingsBar" class="h-full bg-violet-500 transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <p id="savingsGoalText" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Meta: $300.00 (0%)</p>
+        </div>
+
+        <!-- Patrimonio Total -->
+        <div class="bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-4 shadow-sm">
+          <span class="text-xs uppercase tracking-wider text-emerald-100 font-bold">Dinero Total</span>
+          <p id="walletNetWorth" class="text-2xl font-black mt-2">$0.00</p>
+          <p class="text-xs text-emerald-100/80 mt-1.5">Efectivo + Bancos + Ahorro</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FILA 2: CONTROL DEL MES SELECCIONADO -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
         <div class="flex items-center justify-between">
@@ -104,7 +143,7 @@
           <button id="btnEditBudget" class="text-xs text-emerald-500 hover:underline font-semibold">Editar</button>
         </div>
         <p id="kpiBudget" class="text-2xl font-bold mt-2">$0.00</p>
-        <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full mt-3 overflow-hidden">
+        <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full mt-2.5 overflow-hidden">
           <div id="budgetBar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
         </div>
         <p id="budgetPct" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">0% utilizado</p>
@@ -113,17 +152,17 @@
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
         <span class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">Gastado este mes</span>
         <p id="kpiExpenses" class="text-2xl font-bold text-rose-500 mt-2">$0.00</p>
-        <p id="kpiExpenseCount" class="text-xs text-slate-500 dark:text-slate-400 mt-2">0 gastos registrados</p>
+        <p id="kpiExpenseBreakdown" class="text-xs text-slate-500 dark:text-slate-400 mt-2">Efec: $0.00 · Transf: $0.00</p>
       </div>
 
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-        <span class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">Ingresos Extra</span>
+        <span class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">Ingresos del mes</span>
         <p id="kpiIncome" class="text-2xl font-bold text-emerald-500 mt-2">$0.00</p>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Freelance, becas, ventas</p>
+        <p id="kpiIncomeBreakdown" class="text-xs text-slate-500 dark:text-slate-400 mt-2">Efec: $0.00 · Transf: $0.00</p>
       </div>
 
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-        <span class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">Disponible Real</span>
+        <span class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">Disponible Presupuesto</span>
         <p id="kpiBalance" class="text-2xl font-bold mt-2">$0.00</p>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">Presupuesto + Ingresos − Gastos</p>
       </div>
@@ -135,16 +174,20 @@
       <div class="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
         <h2 class="font-bold text-base mb-4">Registrar movimiento</h2>
         <form id="txForm" class="space-y-3.5">
-          <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
-            <button type="button" data-type="expense" class="type-btn py-2 text-sm font-semibold rounded-lg bg-rose-500 text-white transition">Gasto</button>
-            <button type="button" data-type="income" class="type-btn py-2 text-sm font-semibold rounded-lg text-slate-500 dark:text-slate-400 transition">Ingreso</button>
+          <!-- Selector de 4 modos -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+            <button type="button" data-mode="expense" class="mode-btn py-2 px-2 text-xs font-semibold rounded-lg bg-rose-500 text-white transition">Gasto</button>
+            <button type="button" data-mode="income" class="mode-btn py-2 px-2 text-xs font-semibold rounded-lg text-slate-500 dark:text-slate-400 transition">Ingreso</button>
+            <button type="button" data-mode="transfer_internal" class="mode-btn py-2 px-2 text-xs font-semibold rounded-lg text-slate-500 dark:text-slate-400 transition">Retiro / Mov.</button>
+            <button type="button" data-mode="savings" class="mode-btn py-2 px-2 text-xs font-semibold rounded-lg text-slate-500 dark:text-slate-400 transition">Ahorro</button>
           </div>
-          <input type="hidden" id="txType" value="expense" />
+          <input type="hidden" id="txMode" value="expense" />
 
+          <!-- Monto y Fecha -->
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Monto (USD)</label>
-              <input id="txAmount" type="number" step="0.01" min="0.01" required placeholder="3.50"
+              <input id="txAmount" type="number" step="0.01" min="0.01" required placeholder="5.00"
                 class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500" />
             </div>
             <div>
@@ -154,22 +197,68 @@
             </div>
           </div>
 
-          <div>
-            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Categoría</label>
-            <select id="txCategory" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500">
-              <option value="Comida">Comida / Snacks</option>
-              <option value="Transporte">Transporte / Metro / Bus</option>
-              <option value="Universidad">Universidad / Copias / Materiales</option>
-              <option value="Salidas">Salidas / Ocio</option>
-              <option value="Ropa">Ropa / Accesorios</option>
-              <option value="Suscripciones">Suscripciones / Juegos</option>
-              <option value="Otros">Otros</option>
+          <!-- Acción de Ahorro (solo en modo Ahorro) -->
+          <div id="savingsSection" class="hidden">
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Acción de ahorro</label>
+            <select id="savingsAction" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-violet-500">
+              <option value="deposit">Guardar en Ahorro (restar de mi cuenta)</option>
+              <option value="withdraw">Sacar de Ahorro (devolver a mi cuenta)</option>
             </select>
           </div>
 
+          <!-- Método Efectivo / Transferencia + Banco (para Gasto, Ingreso y Ahorro) -->
+          <div id="methodSection" class="space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Método de pago / cuenta</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-method="cash" class="method-btn py-2 text-xs font-semibold rounded-xl border border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 transition">
+                  Efectivo
+                </button>
+                <button type="button" data-method="transfer" class="method-btn py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 transition">
+                  Transferencia / Banco
+                </button>
+              </div>
+              <input type="hidden" id="txMethod" value="cash" />
+            </div>
+
+            <div id="bankFieldWrap" class="hidden">
+              <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Banco / App</label>
+              <select id="txBank" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-sky-500"></select>
+            </div>
+          </div>
+
+          <!-- Sección Retiro / Traspaso Interno -->
+          <div id="internalSection" class="hidden space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Tipo de movimiento interno</label>
+              <select id="internalSubType" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="withdraw_cash">Retiro de efectivo (Banco -> Efectivo)</option>
+                <option value="deposit_cash">Depósito a cuenta (Efectivo -> Banco)</option>
+                <option value="bank_to_bank">Traspaso entre bancos (Banco -> Banco)</option>
+              </select>
+            </div>
+
+            <div id="internalFromBankWrap">
+              <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Desde el banco</label>
+              <select id="internalFromBank" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></select>
+            </div>
+
+            <div id="internalToBankWrap" class="hidden">
+              <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Hacia el banco</label>
+              <select id="internalToBank" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none"></select>
+            </div>
+          </div>
+
+          <!-- Categoría (solo Gasto / Ingreso) -->
+          <div id="categoryWrap">
+            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Categoría</label>
+            <select id="txCategory" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500"></select>
+          </div>
+
+          <!-- Descripción -->
           <div>
             <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Descripción</label>
-            <input id="txDesc" type="text" maxlength="80" required placeholder="Ej. Almuerzo campus, recarga metro..."
+            <input id="txDesc" type="text" maxlength="90" required placeholder="Ej. Almuerzo campus, retiro cajero, ahorro mes..."
               class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-emerald-500" />
           </div>
 
@@ -182,11 +271,14 @@
       <!-- Gráfico + Radar Hormiga -->
       <div class="lg:col-span-7 flex flex-col gap-4">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex-1">
-          <div class="flex items-center justify-between mb-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h2 class="font-bold text-base">Distribución de gastos</h2>
-            <span id="chartMonthLabel" class="text-xs text-slate-500 dark:text-slate-400"></span>
+            <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg text-xs">
+              <button type="button" id="chartModeCat" class="px-2.5 py-1 rounded-md bg-emerald-600 text-white font-semibold">Categorías</button>
+              <button type="button" id="chartModeMethod" class="px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-400 font-semibold">Efectivo vs Transf.</button>
+            </div>
           </div>
-          <div class="h-56 flex items-center justify-center relative">
+          <div class="h-60 flex items-center justify-center relative">
             <canvas id="expenseChart"></canvas>
             <p id="emptyChartMsg" class="hidden text-sm text-slate-400 absolute">Sin gastos registrados en este mes.</p>
           </div>
@@ -207,17 +299,18 @@
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h2 class="font-bold text-base">Historial del mes</h2>
         <div class="flex flex-wrap items-center gap-2">
-          <input id="searchInput" type="text" placeholder="Buscar..." class="px-3 py-1.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none" />
-          <select id="filterCategory" class="px-3 py-1.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
-            <option value="ALL">Todas las categorías</option>
-            <option value="Comida">Comida</option>
-            <option value="Transporte">Transporte</option>
-            <option value="Universidad">Universidad</option>
-            <option value="Salidas">Salidas</option>
-            <option value="Ropa">Ropa</option>
-            <option value="Suscripciones">Suscripciones</option>
-            <option value="Ingresos">Ingresos</option>
-            <option value="Otros">Otros</option>
+          <input id="searchInput" type="text" placeholder="Buscar..." class="px-3 py-1.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none w-36 sm:w-44" />
+          <select id="filterType" class="px-3 py-1.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+            <option value="ALL">Todos los tipos</option>
+            <option value="expense">Solo Gastos</option>
+            <option value="income">Solo Ingresos</option>
+            <option value="transfer_internal">Retiros / Traspasos</option>
+            <option value="savings">Ahorros</option>
+          </select>
+          <select id="filterMethod" class="px-3 py-1.5 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none">
+            <option value="ALL">Todo método</option>
+            <option value="cash">Efectivo</option>
+            <option value="transfer">Transferencia / Banco</option>
           </select>
           <button id="btnExportCsv" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition">CSV</button>
           <button id="btnExportPdf" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-500 transition">Exportar PDF</button>
@@ -230,6 +323,7 @@
             <tr>
               <th class="py-3 pr-3">Fecha</th>
               <th class="py-3 px-3">Descripción</th>
+              <th class="py-3 px-3">Cuenta / Método</th>
               <th class="py-3 px-3">Categoría</th>
               <th class="py-3 px-3 text-right">Monto</th>
               <th class="py-3 pl-3 text-right">Acción</th>
@@ -254,28 +348,95 @@
     </div>
   </div>
 
+  <!-- Modal Meta de Ahorro -->
+  <div id="goalModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-sm shadow-xl">
+      <h3 class="font-bold text-lg mb-2">Meta de ahorro (USD)</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Establece cuánto dinero quieres acumular en tu bolsillo de ahorro.</p>
+      <input id="goalInput" type="number" step="1" min="1" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none mb-4" />
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelGoal" class="px-4 py-2 text-sm rounded-xl bg-slate-200 dark:bg-slate-800">Cancelar</button>
+        <button id="btnSaveGoal" class="px-4 py-2 text-sm rounded-xl bg-violet-600 text-white font-semibold">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Bancos y Saldos Iniciales -->
+  <div id="accountsModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl space-y-5">
+      <div>
+        <h3 class="font-bold text-lg">Mis Bancos y Saldos Iniciales</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          Indica con cuánto dinero empezaste en cada cuenta para que tus saldos coincidan exactamente con tu billetera y apps bancarias.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Efectivo inicial ($)</label>
+          <input id="initCashInput" type="number" step="0.01" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Ahorro inicial ($)</label>
+          <input id="initSavingsInput" type="number" step="0.01" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-sm" />
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">Tus Bancos / Apps y saldo inicial ($)</label>
+        <div id="banksListContainer" class="space-y-2"></div>
+
+        <div class="flex gap-2 pt-2">
+          <input id="newBankName" type="text" maxlength="35" placeholder="Nuevo banco (ej. Cooperativa JEP, PayPal...)" class="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-sm" />
+          <button type="button" id="btnAddBank" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-sky-600 text-white hover:bg-sky-500 transition">Agregar</button>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <button id="btnCancelAccounts" class="px-4 py-2 text-sm rounded-xl bg-slate-200 dark:bg-slate-800">Cancelar</button>
+        <button id="btnSaveAccounts" class="px-4 py-2 text-sm rounded-xl bg-emerald-600 text-white font-semibold">Guardar cambios</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Lógica Firebase + App -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
     import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import { getFirestore, collection, doc, setDoc, addDoc, deleteDoc, onSnapshot, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-    // =========================================================================
-    // PEGA AQUÍ LA CONFIGURACIÓN DE TU PROYECTO FIREBASE (Paso 2)
-    // =========================================================================
-const firebaseConfig = {
-    apiKey: "AIzaSyA8hGTMCtROhhdZKUtvqxe6hFmzbqk8Q_4",
-    authDomain: "unicash-app-50a99.firebaseapp.com",
-    projectId: "unicash-app-50a99",
-    storageBucket: "unicash-app-50a99.firebasestorage.app",
-    messagingSenderId: "380017350192",
-    appId: "1:380017350192:web:53cbe9037411f88ef07ff5",
-    measurementId: "G-28TN625XFJ"
-  };
-    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyA8hGTMCtROhhdZKUtvqxe6hFmzbqk8Q_4",
+      authDomain: "unicash-app-50a99.firebaseapp.com",
+      projectId: "unicash-app-50a99",
+      storageBucket: "unicash-app-50a99.firebasestorage.app",
+      messagingSenderId: "380017350192",
+      appId: "1:380017350192:web:53cbe9037411f88ef07ff5",
+      measurementId: "G-28TN625XFJ"
+    };
+
+    const DEFAULT_BANKS = ["Banco Pichincha", "Produbanco", "Banco Guayaquil", "Banco del Pacífico", "DeUna!"];
+    const EXPENSE_CATEGORIES = [
+      ["Comida", "Comida / Snacks"],
+      ["Transporte", "Transporte / Metro / Bus"],
+      ["Universidad", "Universidad / Copias / Materiales"],
+      ["Salidas", "Salidas / Ocio"],
+      ["Ropa", "Ropa / Accesorios"],
+      ["Suscripciones", "Suscripciones / Juegos"],
+      ["Otros", "Otros"]
+    ];
+    const INCOME_CATEGORIES = [
+      ["Ingresos", "Ingresos / Mesada / Freelance"],
+      ["Beca", "Beca / Premio"],
+      ["Ventas", "Ventas / Reembolsos"],
+      ["Otros", "Otros ingresos"]
+    ];
 
     const $ = (id) => document.getElementById(id);
-    const fmt = (n) => "$" + Number(n || 0).toFixed(2);
+    const fmt = (n) => {
+      const num = Number(n || 0);
+      return (num < 0 ? "-$" : "$") + Math.abs(num).toFixed(2);
+    };
     const escapeHtml = (s) => {
       const div = document.createElement("div");
       div.textContent = String(s ?? "");
@@ -291,12 +452,6 @@ const firebaseConfig = {
       window.__toastTimer = setTimeout(() => t.classList.add("hidden"), 3200);
     }
 
-    // Verificar si ya pegaron las credenciales
-    if (firebaseConfig.apiKey === "TU_API_KEY") {
-      $("configWarning").classList.remove("hidden");
-      throw new Error("Falta configurar firebaseConfig");
-    }
-
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
@@ -305,9 +460,15 @@ const firebaseConfig = {
     let currentUser = null;
     let allTransactions = [];
     let monthlyBudget = 250;
+    let savingsGoal = 300;
+    let userBanks = [...DEFAULT_BANKS];
+    let initialBalances = { cash: 0, savings: 0, banks: {} };
+    let chartMode = "category"; // "category" | "method"
     let chartInstance = null;
     let unsubTx = null;
     let unsubProfile = null;
+    let draftBanks = [];
+    let draftInitBanks = {};
 
     // Fecha por defecto
     const today = new Date();
@@ -322,43 +483,90 @@ const firebaseConfig = {
       try {
         await signInWithPopup(auth, provider);
       } catch (err) {
-        if (err.code === "auth/unauthorized-domain") {
-          showToast("Autoriza este dominio en Firebase > Authentication > Settings.", true);
-        } else {
-          showToast("No se pudo iniciar sesión: " + err.message, true);
-        }
+        showToast("No se pudo iniciar sesión: " + err.message, true);
       }
     });
-
     $("btnLogout").addEventListener("click", () => signOut(auth));
 
-    // Cambio de tipo Gasto / Ingreso
-    document.querySelectorAll(".type-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const type = btn.dataset.type;
-        $("txType").value = type;
-        document.querySelectorAll(".type-btn").forEach(b => {
-          b.className = "type-btn py-2 text-sm font-semibold rounded-lg text-slate-500 dark:text-slate-400 transition";
-        });
-        btn.className = `type-btn py-2 text-sm font-semibold rounded-lg text-white transition ${type === "expense" ? "bg-rose-500" : "bg-emerald-500"}`;
-
-        const catSelect = $("txCategory");
-        if (type === "income") {
-          catSelect.innerHTML = `<option value="Ingresos">Ingresos / Freelance / Beca</option><option value="Otros">Otros ingresos</option>`;
-        } else {
-          catSelect.innerHTML = `
-            <option value="Comida">Comida / Snacks</option>
-            <option value="Transporte">Transporte / Metro / Bus</option>
-            <option value="Universidad">Universidad / Copias / Materiales</option>
-            <option value="Salidas">Salidas / Ocio</option>
-            <option value="Ropa">Ropa / Accesorios</option>
-            <option value="Suscripciones">Suscripciones / Juegos</option>
-            <option value="Otros">Otros</option>`;
-        }
+    // Rellenar selectores de bancos y categorías
+    function populateBankSelects() {
+      const opts = userBanks.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join("");
+      ["txBank", "internalFromBank", "internalToBank"].forEach(id => {
+        const el = $(id);
+        const prev = el.value;
+        el.innerHTML = opts;
+        if (userBanks.includes(prev)) el.value = prev;
       });
+      if (userBanks.length > 1 && $("internalToBank").value === $("internalFromBank").value) {
+        $("internalToBank").value = userBanks[1];
+      }
+    }
+
+    function populateCategories(mode) {
+      const list = mode === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+      $("txCategory").innerHTML = list.map(([val, label]) => `<option value="${escapeHtml(val)}">${escapeHtml(label)}</option>`).join("");
+    }
+
+    function updateInternalFields() {
+      const sub = $("internalSubType").value;
+      $("internalFromBankWrap").classList.toggle("hidden", sub === "deposit_cash");
+      $("internalToBankWrap").classList.toggle("hidden", sub === "withdraw_cash");
+    }
+
+    function setPaymentMethod(method) {
+      $("txMethod").value = method;
+      document.querySelectorAll(".method-btn").forEach(b => {
+        const active = b.dataset.method === method;
+        b.className = active
+          ? "method-btn py-2 text-xs font-semibold rounded-xl border border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 transition"
+          : "method-btn py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 transition";
+      });
+      $("bankFieldWrap").classList.toggle("hidden", method !== "transfer");
+    }
+
+    function setFormMode(mode) {
+      $("txMode").value = mode;
+      const colorMap = {
+        expense: "bg-rose-500",
+        income: "bg-emerald-500",
+        transfer_internal: "bg-sky-500",
+        savings: "bg-violet-500"
+      };
+      document.querySelectorAll(".mode-btn").forEach(b => {
+        const active = b.dataset.mode === mode;
+        b.className = active
+          ? `mode-btn py-2 px-2 text-xs font-semibold rounded-lg text-white transition ${colorMap[mode]}`
+          : "mode-btn py-2 px-2 text-xs font-semibold rounded-lg text-slate-500 dark:text-slate-400 transition";
+      });
+
+      $("methodSection").classList.toggle("hidden", mode === "transfer_internal");
+      $("internalSection").classList.toggle("hidden", mode !== "transfer_internal");
+      $("savingsSection").classList.toggle("hidden", mode !== "savings");
+      $("categoryWrap").classList.toggle("hidden", mode === "transfer_internal" || mode === "savings");
+
+      if (mode === "expense" || mode === "income") populateCategories(mode);
+      if (mode === "transfer_internal") updateInternalFields();
+    }
+
+    document.querySelectorAll(".mode-btn").forEach(btn => btn.addEventListener("click", () => setFormMode(btn.dataset.mode)));
+    document.querySelectorAll(".method-btn").forEach(btn => btn.addEventListener("click", () => setPaymentMethod(btn.dataset.method)));
+    $("internalSubType").addEventListener("change", updateInternalFields);
+
+    // Toggle de gráfico
+    $("chartModeCat").addEventListener("click", () => {
+      chartMode = "category";
+      $("chartModeCat").className = "px-2.5 py-1 rounded-md bg-emerald-600 text-white font-semibold";
+      $("chartModeMethod").className = "px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-400 font-semibold";
+      render();
+    });
+    $("chartModeMethod").addEventListener("click", () => {
+      chartMode = "method";
+      $("chartModeMethod").className = "px-2.5 py-1 rounded-md bg-emerald-600 text-white font-semibold";
+      $("chartModeCat").className = "px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-400 font-semibold";
+      render();
     });
 
-    // Tema claro/oscuro sincronizado
+    // Tema claro/oscuro
     $("btnTheme").addEventListener("click", async () => {
       const isDark = document.documentElement.classList.toggle("dark");
       if (currentUser) {
@@ -367,7 +575,7 @@ const firebaseConfig = {
       render();
     });
 
-    // Modal presupuesto
+    // Modal Presupuesto
     $("btnEditBudget").addEventListener("click", () => {
       $("budgetInput").value = monthlyBudget;
       $("budgetModal").classList.remove("hidden");
@@ -381,22 +589,134 @@ const firebaseConfig = {
       showToast("Presupuesto actualizado.");
     });
 
+    // Modal Meta de Ahorro
+    $("btnEditGoal").addEventListener("click", () => {
+      $("goalInput").value = savingsGoal;
+      $("goalModal").classList.remove("hidden");
+    });
+    $("btnCancelGoal").addEventListener("click", () => $("goalModal").classList.add("hidden"));
+    $("btnSaveGoal").addEventListener("click", async () => {
+      const val = parseFloat($("goalInput").value);
+      if (!val || val <= 0) return showToast("Ingresa una meta válida.", true);
+      await setDoc(doc(db, "users", currentUser.uid), { savingsGoal: val }, { merge: true });
+      $("goalModal").classList.add("hidden");
+      showToast("Meta de ahorro actualizada.");
+    });
+
+    // Modal Bancos y Saldos Iniciales
+    function renderBanksEditor() {
+      const cont = $("banksListContainer");
+      cont.innerHTML = draftBanks.map((bank, idx) => `
+        <div class="flex items-center gap-2">
+          <span class="flex-1 text-sm font-medium truncate px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">${escapeHtml(bank)}</span>
+          <input type="number" step="0.01" data-bank-init="${idx}" value="${Number(draftInitBanks[bank] || 0)}" class="w-28 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-sm text-right" />
+          <button type="button" data-remove-bank="${idx}" class="px-2.5 py-2 text-xs font-semibold rounded-xl bg-rose-500/15 text-rose-500 hover:bg-rose-500/25">X</button>
+        </div>
+      `).join("");
+    }
+
+    $("btnAccountsModal").addEventListener("click", () => {
+      draftBanks = [...userBanks];
+      draftInitBanks = { ...(initialBalances.banks || {}) };
+      $("initCashInput").value = Number(initialBalances.cash || 0);
+      $("initSavingsInput").value = Number(initialBalances.savings || 0);
+      renderBanksEditor();
+      $("accountsModal").classList.remove("hidden");
+    });
+
+    $("banksListContainer").addEventListener("input", (e) => {
+      const idx = e.target.dataset.bankInit;
+      if (idx !== undefined) draftInitBanks[draftBanks[idx]] = parseFloat(e.target.value) || 0;
+    });
+
+    $("banksListContainer").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-remove-bank]");
+      if (!btn) return;
+      if (draftBanks.length <= 1) return showToast("Debes mantener al menos un banco.", true);
+      const idx = Number(btn.dataset.removeBank);
+      draftBanks.splice(idx, 1);
+      renderBanksEditor();
+    });
+
+    $("btnAddBank").addEventListener("click", () => {
+      const name = $("newBankName").value.trim();
+      if (!name) return;
+      if (draftBanks.some(b => b.toLowerCase() === name.toLowerCase())) {
+        return showToast("Ese banco ya está en tu lista.", true);
+      }
+      draftBanks.push(name);
+      draftInitBanks[name] = 0;
+      $("newBankName").value = "";
+      renderBanksEditor();
+    });
+
+    $("btnCancelAccounts").addEventListener("click", () => $("accountsModal").classList.add("hidden"));
+    $("btnSaveAccounts").addEventListener("click", async () => {
+      const cash = parseFloat($("initCashInput").value) || 0;
+      const savings = parseFloat($("initSavingsInput").value) || 0;
+      const cleanBankInit = {};
+      draftBanks.forEach(b => { cleanBankInit[b] = Number(draftInitBanks[b] || 0); });
+
+      await setDoc(doc(db, "users", currentUser.uid), {
+        banks: draftBanks,
+        initialBalances: { cash, savings, banks: cleanBankInit }
+      }, { merge: true });
+
+      $("accountsModal").classList.add("hidden");
+      showToast("Bancos y saldos iniciales guardados.");
+    });
+
     // Guardar movimiento en Firestore
     $("txForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const mode = $("txMode").value;
       const amount = parseFloat($("txAmount").value);
-      const description = $("txDesc").value.trim();
-      const category = $("txCategory").value;
       const date = $("txDate").value;
-      const type = $("txType").value;
+      const description = $("txDesc").value.trim();
 
       if (!amount || amount <= 0 || !description) return;
-      $("btnSubmitTx").disabled = true;
 
+      let payload = { type: mode, amount, date, description, createdAt: serverTimestamp() };
+
+      if (mode === "expense" || mode === "income") {
+        const method = $("txMethod").value;
+        payload.method = method;
+        payload.bank = method === "transfer" ? $("txBank").value : "";
+        payload.category = $("txCategory").value;
+      } else if (mode === "transfer_internal") {
+        const sub = $("internalSubType").value;
+        payload.category = "Retiro / Traspaso";
+        payload.internalSubType = sub;
+        if (sub === "withdraw_cash") {
+          payload.fromType = "bank";
+          payload.fromBank = $("internalFromBank").value;
+          payload.toType = "cash";
+          payload.toBank = "";
+        } else if (sub === "deposit_cash") {
+          payload.fromType = "cash";
+          payload.fromBank = "";
+          payload.toType = "bank";
+          payload.toBank = $("internalToBank").value;
+        } else {
+          const fromB = $("internalFromBank").value;
+          const toB = $("internalToBank").value;
+          if (fromB === toB) return showToast("Elige dos bancos distintos para traspasar.", true);
+          payload.fromType = "bank";
+          payload.fromBank = fromB;
+          payload.toType = "bank";
+          payload.toBank = toB;
+        }
+      } else if (mode === "savings") {
+        const method = $("txMethod").value;
+        payload.savingsAction = $("savingsAction").value;
+        payload.method = method;
+        payload.bank = method === "transfer" ? $("txBank").value : "";
+        payload.category = "Ahorro";
+      }
+
+      $("btnSubmitTx").disabled = true;
       try {
-        await addDoc(collection(db, "users", currentUser.uid, "transactions"), {
-          type, amount, description, category, date, createdAt: serverTimestamp()
-        });
+        await addDoc(collection(db, "users", currentUser.uid, "transactions"), payload);
         $("txAmount").value = "";
         $("txDesc").value = "";
         showToast("Movimiento guardado en la nube.");
@@ -407,23 +727,79 @@ const firebaseConfig = {
       }
     });
 
-    // Eliminar movimiento (delegación de eventos)
+    // Eliminar movimiento
     $("txTableBody").addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-delete-id]");
       if (!btn) return;
-      const id = btn.dataset.deleteId;
       try {
-        await deleteDoc(doc(db, "users", currentUser.uid, "transactions", id));
+        await deleteDoc(doc(db, "users", currentUser.uid, "transactions", btn.dataset.deleteId));
         showToast("Movimiento eliminado.");
       } catch (err) {
         showToast("Error al eliminar: " + err.message, true);
       }
     });
 
-    // Filtros reactivos
-    ["monthPicker", "searchInput", "filterCategory"].forEach(id => {
-      $(id).addEventListener("input", render);
-    });
+    ["monthPicker", "searchInput", "filterType", "filterMethod"].forEach(id => $(id).addEventListener("input", render));
+
+    // Calcular saldos globales acumulados
+    function computeWallets() {
+      let cash = Number(initialBalances.cash || 0);
+      let savings = Number(initialBalances.savings || 0);
+      const banks = {};
+      userBanks.forEach(b => { banks[b] = Number((initialBalances.banks && initialBalances.banks[b]) || 0); });
+
+      const addBank = (name, delta) => {
+        const key = name || userBanks[0] || "Banco";
+        if (banks[key] === undefined) banks[key] = 0;
+        banks[key] += delta;
+      };
+
+      allTransactions.forEach(tx => {
+        const amt = Number(tx.amount || 0);
+        const method = tx.method || "cash";
+
+        if (tx.type === "expense") {
+          if (method === "cash") cash -= amt;
+          else addBank(tx.bank, -amt);
+        } else if (tx.type === "income") {
+          if (method === "cash") cash += amt;
+          else addBank(tx.bank, amt);
+        } else if (tx.type === "transfer_internal") {
+          if (tx.fromType === "bank") addBank(tx.fromBank, -amt);
+          else cash -= amt;
+
+          if (tx.toType === "bank") addBank(tx.toBank, amt);
+          else cash += amt;
+        } else if (tx.type === "savings") {
+          if (tx.savingsAction === "withdraw") {
+            savings -= amt;
+            if (method === "cash") cash += amt;
+            else addBank(tx.bank, amt);
+          } else {
+            savings += amt;
+            if (method === "cash") cash -= amt;
+            else addBank(tx.bank, -amt);
+          }
+        }
+      });
+
+      const banksTotal = Object.values(banks).reduce((a, b) => a + b, 0);
+      return { cash, savings, banks, banksTotal, netWorth: cash + banksTotal + savings };
+    }
+
+    function getAccountLabel(tx) {
+      const method = tx.method || "cash";
+      if (tx.type === "transfer_internal") {
+        const from = tx.fromType === "bank" ? tx.fromBank : "Efectivo";
+        const to = tx.toType === "bank" ? tx.toBank : "Efectivo";
+        return `${from} -> ${to}`;
+      }
+      if (tx.type === "savings") {
+        const src = method === "transfer" ? (tx.bank || "Banco") : "Efectivo";
+        return tx.savingsAction === "withdraw" ? `Ahorro -> ${src}` : `${src} -> Ahorro`;
+      }
+      return method === "transfer" ? `Transf. (${tx.bank || "Banco"})` : "Efectivo";
+    }
 
     function getMonthTransactions() {
       const selectedMonth = $("monthPicker").value;
@@ -431,20 +807,45 @@ const firebaseConfig = {
     }
 
     function render() {
+      // 1. Saldos reales acumulados
+      const wallets = computeWallets();
+      $("walletCash").textContent = fmt(wallets.cash);
+      $("walletBanksTotal").textContent = fmt(wallets.banksTotal);
+      $("walletSavings").textContent = fmt(wallets.savings);
+      $("walletNetWorth").textContent = fmt(wallets.netWorth);
+
+      const savPct = savingsGoal > 0 ? Math.min(Math.max((wallets.savings / savingsGoal) * 100, 0), 100) : 0;
+      $("savingsBar").style.width = `${savPct}%`;
+      $("savingsGoalText").textContent = `Meta: ${fmt(savingsGoal)} (${Math.round(savPct)}%)`;
+
+      const bankEntries = Object.entries(wallets.banks);
+      $("bankPills").innerHTML = bankEntries.map(([name, val]) => `
+        <span class="px-2 py-0.5 text-[11px] rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+          ${escapeHtml(name)}: <strong class="${val < 0 ? "text-rose-500" : "text-sky-600 dark:text-sky-400"}">${fmt(val)}</strong>
+        </span>
+      `).join("");
+
+      // 2. KPIs mensuales
       const monthTx = getMonthTransactions();
       const expenses = monthTx.filter(t => t.type === "expense");
       const incomes = monthTx.filter(t => t.type === "income");
 
-      const totalExpenses = expenses.reduce((acc, t) => acc + Number(t.amount), 0);
-      const totalIncome = incomes.reduce((acc, t) => acc + Number(t.amount), 0);
+      const expCash = expenses.filter(t => (t.method || "cash") === "cash").reduce((a, b) => a + Number(b.amount), 0);
+      const expTrans = expenses.filter(t => t.method === "transfer").reduce((a, b) => a + Number(b.amount), 0);
+      const totalExpenses = expCash + expTrans;
+
+      const incCash = incomes.filter(t => (t.method || "cash") === "cash").reduce((a, b) => a + Number(b.amount), 0);
+      const incTrans = incomes.filter(t => t.method === "transfer").reduce((a, b) => a + Number(b.amount), 0);
+      const totalIncome = incCash + incTrans;
+
       const balance = monthlyBudget + totalIncome - totalExpenses;
       const pct = monthlyBudget > 0 ? Math.min((totalExpenses / monthlyBudget) * 100, 100) : 0;
 
-      // KPIs
       $("kpiBudget").textContent = fmt(monthlyBudget);
       $("kpiExpenses").textContent = fmt(totalExpenses);
-      $("kpiExpenseCount").textContent = `${expenses.length} gasto(s) registrados`;
+      $("kpiExpenseBreakdown").textContent = `Efec: ${fmt(expCash)} · Transf: ${fmt(expTrans)}`;
       $("kpiIncome").textContent = fmt(totalIncome);
+      $("kpiIncomeBreakdown").textContent = `Efec: ${fmt(incCash)} · Transf: ${fmt(incTrans)}`;
       $("kpiBalance").textContent = fmt(balance);
       $("kpiBalance").className = `text-2xl font-bold mt-2 ${balance < 0 ? "text-rose-500" : "text-emerald-500"}`;
 
@@ -452,9 +853,8 @@ const firebaseConfig = {
       bar.style.width = `${pct}%`;
       bar.className = `h-full transition-all duration-300 ${pct >= 90 ? "bg-rose-500" : pct >= 70 ? "bg-amber-500" : "bg-emerald-500"}`;
       $("budgetPct").textContent = `${Math.round((totalExpenses / (monthlyBudget || 1)) * 100)}% del presupuesto usado`;
-      $("chartMonthLabel").textContent = $("monthPicker").value;
 
-      // Radar de gastos hormiga (<= $6)
+      // 3. Radar de gastos hormiga
       const antList = expenses.filter(t => Number(t.amount) <= 6);
       const antSum = antList.reduce((acc, t) => acc + Number(t.amount), 0);
       $("antTotal").textContent = fmt(antSum);
@@ -462,11 +862,21 @@ const firebaseConfig = {
         ? `Llevas ${antList.length} compra(s) pequeñas que suman ${fmt(antSum)} este mes.`
         : "Sin gastos hormiga registrados este mes.";
 
-      // Gráfico de dona
-      const byCat = {};
-      expenses.forEach(t => { byCat[t.category] = (byCat[t.category] || 0) + Number(t.amount); });
-      const labels = Object.keys(byCat);
-      const values = Object.values(byCat);
+      // 4. Gráfico interactivo
+      let labels = [];
+      let values = [];
+      let colors = ["#10b981","#3b82f6","#f59e0b","#ec4899","#8b5cf6","#06b6d4","#64748b"];
+
+      if (chartMode === "method") {
+        if (expCash > 0) { labels.push("Efectivo"); values.push(expCash); }
+        if (expTrans > 0) { labels.push("Transferencia / Banco"); values.push(expTrans); }
+        colors = ["#10b981", "#0ea5e9"];
+      } else {
+        const byCat = {};
+        expenses.forEach(t => { byCat[t.category] = (byCat[t.category] || 0) + Number(t.amount); });
+        labels = Object.keys(byCat);
+        values = Object.values(byCat);
+      }
 
       if (chartInstance) chartInstance.destroy();
       if (labels.length === 0) {
@@ -476,14 +886,7 @@ const firebaseConfig = {
         const isDark = document.documentElement.classList.contains("dark");
         chartInstance = new Chart($("expenseChart"), {
           type: "doughnut",
-          data: {
-            labels,
-            datasets: [{
-              data: values,
-              backgroundColor: ["#10b981","#3b82f6","#f59e0b","#ec4899","#8b5cf6","#06b6d4","#64748b"],
-              borderWidth: 0
-            }]
-          },
+          data: { labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 0 }] },
           options: {
             responsive: true,
             maintainAspectRatio: false,
@@ -495,44 +898,72 @@ const firebaseConfig = {
         });
       }
 
-      // Tabla filtrada
+      // 5. Tabla filtrada
       const q = $("searchInput").value.trim().toLowerCase();
-      const catFilter = $("filterCategory").value;
+      const typeFilter = $("filterType").value;
+      const methodFilter = $("filterMethod").value;
+
       const filtered = monthTx.filter(t => {
-        const matchQ = !q || t.description.toLowerCase().includes(q) || t.category.toLowerCase().includes(q);
-        const matchCat = catFilter === "ALL" || t.category === catFilter;
-        return matchQ && matchCat;
+        const accLabel = getAccountLabel(t).toLowerCase();
+        const matchQ = !q || (t.description || "").toLowerCase().includes(q) || (t.category || "").toLowerCase().includes(q) || accLabel.includes(q);
+        const matchType = typeFilter === "ALL" || t.type === typeFilter;
+        const matchMethod = methodFilter === "ALL"
+          || (t.type === "transfer_internal" && ((methodFilter === "cash" && (t.fromType === "cash" || t.toType === "cash")) || (methodFilter === "transfer" && (t.fromType === "bank" || t.toType === "bank"))))
+          || ((t.method || "cash") === methodFilter);
+        return matchQ && matchType && matchMethod;
       });
 
       const tbody = $("txTableBody");
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">No hay movimientos para mostrar.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No hay movimientos para mostrar.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = filtered.map(t => `
-        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-          <td class="py-3 pr-3 whitespace-nowrap text-slate-500 dark:text-slate-400">${escapeHtml(t.date)}</td>
-          <td class="py-3 px-3 font-medium">${escapeHtml(t.description)}</td>
-          <td class="py-3 px-3">
-            <span class="px-2.5 py-1 text-xs rounded-full bg-slate-100 dark:bg-slate-800">${escapeHtml(t.category)}</span>
-          </td>
-          <td class="py-3 px-3 text-right font-bold ${t.type === "income" ? "text-emerald-500" : "text-rose-500"}">
-            ${t.type === "income" ? "+" : "-"}${fmt(t.amount)}
-          </td>
-          <td class="py-3 pl-3 text-right">
-            <button data-delete-id="${t.id}" class="text-xs text-slate-400 hover:text-rose-500 transition">Eliminar</button>
-          </td>
-        </tr>
-      `).join("");
+      tbody.innerHTML = filtered.map(t => {
+        let sign = "-";
+        let amountClass = "text-rose-500";
+        if (t.type === "income") { sign = "+"; amountClass = "text-emerald-500"; }
+        else if (t.type === "transfer_internal") { sign = "↔ "; amountClass = "text-sky-500"; }
+        else if (t.type === "savings") {
+          sign = t.savingsAction === "withdraw" ? "↩ " : "★ ";
+          amountClass = "text-violet-500";
+        }
+
+        return `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+            <td class="py-3 pr-3 whitespace-nowrap text-slate-500 dark:text-slate-400">${escapeHtml(t.date)}</td>
+            <td class="py-3 px-3 font-medium">${escapeHtml(t.description)}</td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="px-2.5 py-1 text-xs rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">${escapeHtml(getAccountLabel(t))}</span>
+            </td>
+            <td class="py-3 px-3">
+              <span class="px-2.5 py-1 text-xs rounded-full bg-slate-100 dark:bg-slate-800">${escapeHtml(t.category || "")}</span>
+            </td>
+            <td class="py-3 px-3 text-right font-bold whitespace-nowrap ${amountClass}">
+              ${sign}${fmt(t.amount)}
+            </td>
+            <td class="py-3 pl-3 text-right">
+              <button data-delete-id="${t.id}" class="text-xs text-slate-400 hover:text-rose-500 transition">Eliminar</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
     }
 
     // Exportar CSV
     $("btnExportCsv").addEventListener("click", () => {
       const list = getMonthTransactions();
       if (!list.length) return showToast("No hay datos en este mes para exportar.", true);
-      const rows = [["Fecha", "Tipo", "Categoría", "Descripción", "Monto (USD)"]];
-      list.forEach(t => rows.push([t.date, t.type === "income" ? "Ingreso" : "Gasto", t.category, `"${t.description.replace(/"/g, '""')}"`, t.amount]));
+      const typeNames = { expense: "Gasto", income: "Ingreso", transfer_internal: "Retiro/Traspaso", savings: "Ahorro" };
+      const rows = [["Fecha", "Tipo", "Cuenta / Metodo", "Categoria", "Descripcion", "Monto (USD)"]];
+      list.forEach(t => rows.push([
+        t.date,
+        typeNames[t.type] || t.type,
+        `"${getAccountLabel(t).replace(/"/g, '""')}"`,
+        t.category || "",
+        `"${(t.description || "").replace(/"/g, '""')}"`,
+        t.amount
+      ]));
       const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a");
@@ -548,26 +979,46 @@ const firebaseConfig = {
       const { jsPDF } = window.jspdf;
       const docPdf = new jsPDF();
       const month = $("monthPicker").value;
+      const wallets = computeWallets();
 
-      const expenses = list.filter(t => t.type === "expense").reduce((a, b) => a + Number(b.amount), 0);
-      const incomes = list.filter(t => t.type === "income").reduce((a, b) => a + Number(b.amount), 0);
+      const expenses = list.filter(t => t.type === "expense");
+      const incomes = list.filter(t => t.type === "income");
+      const expTotal = expenses.reduce((a, b) => a + Number(b.amount), 0);
+      const expCash = expenses.filter(t => (t.method || "cash") === "cash").reduce((a, b) => a + Number(b.amount), 0);
+      const expTrans = expTotal - expCash;
+      const incTotal = incomes.reduce((a, b) => a + Number(b.amount), 0);
 
       docPdf.setFontSize(18);
       docPdf.text(`UniCash - Reporte Mensual (${month})`, 14, 18);
       docPdf.setFontSize(10);
-      docPdf.text(`Usuario: ${currentUser.displayName || currentUser.email}`, 14, 26);
-      docPdf.text(`Presupuesto: ${fmt(monthlyBudget)}   |   Gastado: ${fmt(expenses)}   |   Ingresos: ${fmt(incomes)}   |   Disponible: ${fmt(monthlyBudget + incomes - expenses)}`, 14, 33);
+      docPdf.text(`Usuario: ${currentUser.displayName || currentUser.email}`, 14, 25);
+      docPdf.text(`Saldos actuales -> Efectivo: ${fmt(wallets.cash)} | Bancos: ${fmt(wallets.banksTotal)} | Ahorro: ${fmt(wallets.savings)} | Total: ${fmt(wallets.netWorth)}`, 14, 32);
+      docPdf.text(`Mes -> Presupuesto: ${fmt(monthlyBudget)} | Gastado: ${fmt(expTotal)} (Efec: ${fmt(expCash)}, Transf: ${fmt(expTrans)}) | Ingresos: ${fmt(incTotal)}`, 14, 39);
 
+      const typeNames = { expense: "Gasto", income: "Ingreso", transfer_internal: "Retiro/Mov.", savings: "Ahorro" };
       docPdf.autoTable({
-        startY: 40,
-        head: [["Fecha", "Tipo", "Categoría", "Descripción", "Monto"]],
-        body: list.map(t => [t.date, t.type === "income" ? "Ingreso" : "Gasto", t.category, t.description, `${t.type === "income" ? "+" : "-"}${fmt(t.amount)}`]),
+        startY: 46,
+        head: [["Fecha", "Tipo", "Cuenta / Metodo", "Categoria", "Descripcion", "Monto"]],
+        body: list.map(t => [
+          t.date,
+          typeNames[t.type] || t.type,
+          getAccountLabel(t),
+          t.category || "",
+          t.description || "",
+          fmt(t.amount)
+        ]),
         theme: "striped",
+        styles: { fontSize: 8.5 },
         headStyles: { fillColor: [16, 185, 129] }
       });
 
       docPdf.save(`UniCash_${month}.pdf`);
     });
+
+    // Inicializar estado visual del formulario
+    populateBankSelects();
+    setFormMode("expense");
+    setPaymentMethod("cash");
 
     // Observador de sesión
     onAuthStateChanged(auth, (user) => {
@@ -586,18 +1037,20 @@ const firebaseConfig = {
       $("userName").textContent = user.displayName || user.email;
       $("userAvatar").src = user.photoURL || "https://ui-avatars.com/api/?name=U&background=10b981&color=fff";
 
-      // Escuchar perfil (presupuesto y tema)
       unsubProfile = onSnapshot(doc(db, "users", user.uid), (snap) => {
         if (snap.exists()) {
           const data = snap.data();
           if (data.budget) monthlyBudget = Number(data.budget);
+          if (data.savingsGoal) savingsGoal = Number(data.savingsGoal);
+          if (Array.isArray(data.banks) && data.banks.length) userBanks = data.banks;
+          if (data.initialBalances) initialBalances = data.initialBalances;
           if (data.theme === "light") document.documentElement.classList.remove("dark");
           if (data.theme === "dark") document.documentElement.classList.add("dark");
         }
+        populateBankSelects();
         render();
       });
 
-      // Escuchar transacciones en tiempo real
       const q = query(collection(db, "users", user.uid, "transactions"), orderBy("date", "desc"));
       unsubTx = onSnapshot(q, (snap) => {
         allTransactions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
