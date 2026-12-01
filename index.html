@@ -276,7 +276,11 @@ const firebaseConfig = {
 
     const $ = (id) => document.getElementById(id);
     const fmt = (n) => "$" + Number(n || 0).toFixed(2);
-    const escapeHtml = (s) => String(s).replace(/[&<>"']/g, m => ({ "&":"&","<":"<",">":">",'"':""","'":"'" }[m]));
+    const escapeHtml = (s) => {
+      const div = document.createElement("div");
+      div.textContent = String(s ?? "");
+      return div.innerHTML;
+    };
 
     function showToast(msg, isError = false) {
       const t = $("toast");
